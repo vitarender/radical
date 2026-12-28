@@ -225,6 +225,8 @@ size_t primes_waiting();
 // RADICAL_AUDIO=wav:...), and startup-failure fallbacks always read synchronously via from_sound().
 // Main thread only. Returns null on invalid path, parse error, or out-of-range index.
 AudioClip* create_fsb5_clip(const std::string& bank_path, int32_t subsound_index, bool stream);
+AudioClip* create_ogg_clip(const std::string& pack_path, int64_t offset, int32_t size, int32_t channels,
+                           int32_t rate, int32_t samples, bool stream);
 // Opens the bank `name` under StreamingAssets ("Ghost.bank") and parses its FSB5 header table into the cache
 // create_fsb5_clip uses, as its first clip would; no sound data is read. The first-use list's preload calls it
 // during a scene's load for the banks its routes first opened on a game frame. header_bytes: what the bank's

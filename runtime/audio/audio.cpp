@@ -2094,6 +2094,81 @@ AudioClip* create_fsb5_clip(const std::string& bank_path, int32_t subsound_index
     return clip;
 }
 
+AudioClip* create_ogg_clip(const std::string& pack_path, int64_t offset, int32_t size, int32_t channels,
+                           int32_t rate, int32_t samples, bool stream) {
+    if (offset < 0 || size <= 0 || channels < 1 || channels > kMaxChannels || rate <= 0) return nullptr;
+    const std::string& streaming_dir = player::state.streaming_assets_path;
+    const std::string data_dir = !player::state.data_path.empty() ? player::state.data_path
+                                                                  : (assets::is_open() ? assets::db().data_dir() : "");
+    static platform::Mutex s_ogg_mutex;
+    static std::unordered_map<std::string, std::shared_ptr<SharedFile>> s_ogg_files;
+    std::shared_ptr<SharedFile> file;
+    {
+        std::lock_guard<platform::Mutex> lock(s_ogg_mutex);
+        auto it = s_ogg_files.find(pack_path);
+        if (it != s_ogg_files.end()) file = it->second;
+    }
+    if (!file) {
+        SandboxedBankFile opened;
+        std::string err;
+        if (!open_sandboxed_bank(pack_path, streaming_dir, data_dir, opened, &err)) {
+            RWARN("audio", "CreateOggClip('%s'): %s", pack_path.c_str(), err.c_str());
+            return nullptr;
+        }
+        std::lock_guard<platform::Mutex> lock(s_ogg_mutex);
+        auto [it, _] = s_ogg_files.emplace(pack_path, std::move(opened.file));
+        file = it->second;
+    }
+    const uint64_t uoff = uint64_t(offset);
+    const uint64_t usz = uint64_t(size);
+    if (uoff > file->size() || usz > file->size() - uoff) return nullptr;
+
+    Fsb5Sound s;
+    s.codec = Codec::OggVorbis;
+    s.channels = channels;
+    s.rate = rate;
+    s.samples = samples > 0 ? int64_t(samples) : int64_t(rate);
+    s.data_offset = 0;
+    s.data_size = usz;
+
+    const LoadType load_type = stream ? LoadType::Streaming : LoadType::CompressedInMemory;
+    const bool async_payload = !stream && use_async_fsb5();
+    const bool deferred = stream || async_payload;
+    std::string clip_name = bank_basename(pack_path) + "@" + std::to_string(offset);
+    std::shared_ptr<const ClipAudio> audio;
+    if (deferred) {
+        audio = ClipAudio::deferred_sound(
+            clip_name, s, load_type,
+            [file, uoff, usz](std::string*, double*) -> std::shared_ptr<Bytes> {
+                return std::make_shared<FileBytes>(file, uoff, usz);
+            });
+    } else {
+        std::string err;
+        auto slice = std::make_shared<FileBytes>(file, uoff, usz);
+        audio = ClipAudio::from_sound(clip_name, s, std::move(slice), load_type, &err);
+        if (!audio) {
+            RWARN("audio", "CreateOggClip('%s', %lld): %s", pack_path.c_str(), (long long)offset, err.c_str());
+            return nullptr;
+        }
+    }
+
+    auto* clip = new AudioClip();
+    clip->name = clip_name;
+    clip->hide_flags = 32;
+    clip->load_type = int32_t(load_type);
+    clip->channels = s.channels;
+    clip->frequency = s.rate;
+    clip->length = s.rate > 0 ? float(double(s.samples) / double(s.rate)) : 0.0f;
+    clip->compression_format = 1;
+    clip->preload_audio_data = false;
+    clip->load_in_background = async_payload;
+    clip->set_samples(s.samples);
+    g_owned_fsb5_clips.insert(clip);
+    g_clips[clip] = audio;
+    if (async_payload) g.mixer->load_clip(audio, Mixer::LoadPriority::Background);
+    return clip;
+}
+
 bool preopen_fsb5_bank(const std::string& name, size_t* header_bytes) {
     if (header_bytes) *header_bytes = 0;
     const std::string& streaming_dir = player::state.streaming_assets_path;

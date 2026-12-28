@@ -1,5 +1,6 @@
 #include "audio/decoder.h"
 
+#include <ogg/ogg.h>
 #include <vorbis/codec.h>
 #include <vorbis/vorbisenc.h>
 
@@ -953,11 +954,179 @@ private:
     uint64_t window_start_ = 0;
 };
 
+// Standard Ogg Vorbis container decoder (libogg + libvorbis) for runtime audio streams.
+class OggVorbisDecoder final : public Decoder {
+public:
+    OggVorbisDecoder(const Fsb5Sound& s, std::shared_ptr<Bytes> data) : data_(std::move(data)) {
+        channels_ = s.channels;
+        rate_ = s.rate;
+        length_ = s.samples;
+        ogg_sync_init(&oy_);
+        vorbis_info_init(&vi_);
+        vorbis_comment_init(&vc_);
+        ready_ = init_stream();
+    }
+
+    ~OggVorbisDecoder() override {
+        cleanup_vorbis();
+        if (os_init_) ogg_stream_clear(&os_);
+        vorbis_comment_clear(&vc_);
+        vorbis_info_clear(&vi_);
+        ogg_sync_clear(&oy_);
+    }
+
+    bool ok() const { return ready_; }
+
+    int64_t read(float* out, int64_t frames) override {
+        if (!ready_ || failed_ || ended_ || frames <= 0) return 0;
+        blocked_ = false;
+        int64_t written = 0;
+        while (written < frames) {
+            float** pcm = nullptr;
+            int avail = vorbis_synthesis_pcmout(&vd_, &pcm);
+            if (avail > 0) {
+                if (skip_ > 0) {
+                    const int drop = int(std::min<int64_t>(avail, skip_));
+                    vorbis_synthesis_read(&vd_, drop);
+                    skip_ -= drop;
+                    continue;
+                }
+                const int take = int(std::min<int64_t>(avail, frames - written));
+                float* dst = out + written * channels_;
+                for (int i = 0; i < take; i++) {
+                    for (int c = 0; c < channels_; c++) dst[i * channels_ + c] = pcm[c][i];
+                }
+                vorbis_synthesis_read(&vd_, take);
+                written += take;
+                position_ += take;
+                continue;
+            }
+            if (!decode_next_packet()) break;
+        }
+        return written;
+    }
+
+    bool seek(int64_t frame) override {
+        if (!ready_ || frame < 0) return false;
+        cleanup_vorbis();
+        if (os_init_) {
+            ogg_stream_clear(&os_);
+            os_init_ = false;
+        }
+        vorbis_comment_clear(&vc_);
+        vorbis_info_clear(&vi_);
+        ogg_sync_reset(&oy_);
+        vorbis_info_init(&vi_);
+        vorbis_comment_init(&vc_);
+        offset_ = 0;
+        ended_ = false;
+        failed_ = false;
+        position_ = 0;
+        skip_ = frame;
+        ready_ = init_stream();
+        return ready_;
+    }
+
+private:
+    void cleanup_vorbis() {
+        if (vb_init_) {
+            vorbis_block_clear(&vb_);
+            vb_init_ = false;
+        }
+        if (vd_init_) {
+            vorbis_dsp_clear(&vd_);
+            vd_init_ = false;
+        }
+    }
+
+    bool feed_bytes() {
+        if (!data_ || offset_ >= data_->size()) return false;
+        const size_t chunk = size_t(std::min<uint64_t>(4096, data_->size() - offset_));
+        if (memory_only_ && !data_->view(offset_, chunk)) {
+            blocked_ = true;
+            return false;
+        }
+        char* buf = ogg_sync_buffer(&oy_, long(chunk));
+        if (!buf) return false;
+        if (!read_bytes(*data_, offset_, buf, chunk)) return false;
+        offset_ += chunk;
+        ogg_sync_wrote(&oy_, long(chunk));
+        return true;
+    }
+
+    bool next_packet(ogg_packet& op) {
+        for (;;) {
+            if (os_init_) {
+                const int rc = ogg_stream_packetout(&os_, &op);
+                if (rc == 1) return true;
+                if (rc < 0) {
+                    packet_errors_++;
+                    continue;
+                }
+            }
+            ogg_page og;
+            int prc = ogg_sync_pageout(&oy_, &og);
+            while (prc != 1) {
+                if (!feed_bytes()) return false;
+                prc = ogg_sync_pageout(&oy_, &og);
+            }
+            if (!os_init_) {
+                ogg_stream_init(&os_, ogg_page_serialno(&og));
+                os_init_ = true;
+            }
+            ogg_stream_pagein(&os_, &og);
+        }
+    }
+
+    bool init_stream() {
+        for (int i = 0; i < 3; i++) {
+            ogg_packet op{};
+            if (!next_packet(op)) return false;
+            if (vorbis_synthesis_headerin(&vi_, &vc_, &op) < 0) return false;
+        }
+        if (vi_.channels < 1 || vi_.channels > kMaxChannels || vi_.rate <= 0) return false;
+        channels_ = vi_.channels;
+        rate_ = int(vi_.rate);
+        if (vorbis_synthesis_init(&vd_, &vi_) != 0) return false;
+        vd_init_ = true;
+        if (vorbis_block_init(&vd_, &vb_) != 0) return false;
+        vb_init_ = true;
+        return true;
+    }
+
+    bool decode_next_packet() {
+        for (;;) {
+            ogg_packet op{};
+            if (!next_packet(op)) {
+                if (!blocked_) ended_ = true;
+                return false;
+            }
+            if (vorbis_synthesis(&vb_, &op) == 0) {
+                vorbis_synthesis_blockin(&vd_, &vb_);
+                return true;
+            }
+            packet_errors_++;
+        }
+    }
+
+    std::shared_ptr<Bytes> data_;
+    ogg_sync_state oy_{};
+    ogg_stream_state os_{};
+    vorbis_info vi_{};
+    vorbis_comment vc_{};
+    vorbis_dsp_state vd_{};
+    vorbis_block vb_{};
+    bool os_init_ = false, vd_init_ = false, vb_init_ = false;
+    bool ready_ = false, ended_ = false;
+    uint64_t offset_ = 0;
+    int64_t skip_ = 0;
+};
+
 }  // namespace
 
 bool can_decode(Codec c) {
     return c == Codec::PCM8 || c == Codec::PCM16 || c == Codec::PCM32 || c == Codec::PCMFloat || c == Codec::Vorbis ||
-           c == Codec::IMAADPCM;
+           c == Codec::IMAADPCM || c == Codec::OggVorbis;
 }
 
 namespace {
@@ -1099,6 +1268,14 @@ std::unique_ptr<Decoder> make_decoder(const Fsb5Sound& s, std::shared_ptr<Bytes>
             auto d = std::make_unique<VorbisDecoder>(s, std::move(data), std::move(headers));
             if (!d->ok()) {
                 if (error) *error = "Vorbis headers rejected";
+                return nullptr;
+            }
+            return d;
+        }
+        case Codec::OggVorbis: {
+            auto d = std::make_unique<OggVorbisDecoder>(s, std::move(data));
+            if (!d->ok()) {
+                if (error) *error = "Ogg Vorbis headers rejected";
                 return nullptr;
             }
             return d;

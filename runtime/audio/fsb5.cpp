@@ -282,6 +282,7 @@ const char* codec_name(Codec c) {
         case Codec::Vorbis: return "VORBIS";
         case Codec::FADPCM: return "FADPCM";
         case Codec::Opus: return "OPUS";
+        case Codec::OggVorbis: return "OGG_VORBIS";
     }
     return "unknown";
 }

@@ -841,6 +841,23 @@ RADICAL_ICALL("Radical.Audio::CreateFsb5Clip(System.String,System.Int32,System.B
     return wrapper;
 }
 
+RADICAL_ICALL(
+    "Radical.Audio::CreateOggClip(System.String,System.Int64,System.Int32,System.Int32,System.Int32,System.Int32,System.Boolean)",
+    Il2CppObject*, radical_audio_create_ogg_clip,
+    (Il2CppString* pack_path, int64_t offset, int32_t size, int32_t channels, int32_t rate, int32_t samples,
+     bool stream)) {
+    audio::MainCall timed;
+    if (!pack_path) return nullptr;
+    AudioClip* clip = audio::create_ogg_clip(managed::to_utf8(pack_path), offset, size, channels, rate, samples, stream);
+    if (!clip) return nullptr;
+    Il2CppObject* wrapper = assets::managed(clip);
+    if (!wrapper) {
+        audio::release_fsb5_clip(clip);
+        return nullptr;
+    }
+    return wrapper;
+}
+
 // static extern void Radical.Audio.ReleaseFsb5Clip(UnityEngine.AudioClip clip)
 // Releases a runtime AudioClip created by CreateFsb5Clip(), detaching its managed wrapper and
 // dropping its ClipAudio reference.

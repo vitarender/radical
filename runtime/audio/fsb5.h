@@ -83,6 +83,7 @@ enum class Codec : uint32_t {
     Vorbis = 15,
     FADPCM = 16,
     Opus = 17,
+    OggVorbis = 18,
 };
 const char* codec_name(Codec c);
 

@@ -5,6 +5,7 @@
 target_sources(radical_runtime PRIVATE
   runtime/input/input.cpp
   runtime/input/script.cpp
+  runtime/input/vita_keyboard.cpp
   runtime/player/screen.cpp
   runtime/player/timing.cpp
   runtime/bindings/input.cpp

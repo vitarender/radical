@@ -12,6 +12,7 @@
 #include "core/platform.h"
 #include "core/trophy.h"
 #include "input/input.h"
+#include "input/vita_keyboard.h"
 #include "render/camera.h"
 #include "render/objects.h"
 #include "render/renderer.h"
@@ -21,6 +22,9 @@
 #include "scripting/managed.h"
 
 using namespace radical;
+
+extern "C" int radical_vita_raw_dpad_y() __attribute__((weak));
+extern "C" uint32_t radical_vita_raw_buttons() __attribute__((weak));
 
 namespace {
 
@@ -180,5 +184,31 @@ RADICAL_ICALL("Radical.QuadBatch::Flush(UnityEngine.Camera)", void, radical_quad
 
 // static extern void Radical.QuadBatch.Discard()
 RADICAL_ICALL("Radical.QuadBatch::Discard()", void, radical_quad_batch_discard, ()) { render::quad_batch_discard(); }
+
+// static extern bool Radical.Vita.OpenKeyboard(string title, string initialText, int maxLen)
+RADICAL_ICALL("Radical.Vita::OpenKeyboard(System.String,System.String,System.Int32)", bool,
+              radical_vita_open_keyboard, (Il2CppString* title, Il2CppString* initial, int32_t max_len)) {
+    return input::vita_keyboard::open(title ? managed::to_utf8(title) : "",
+                                      initial ? managed::to_utf8(initial) : "", max_len);
+}
+
+// static extern int Radical.Vita.PollKeyboard(out string result)
+RADICAL_ICALL("Radical.Vita::PollKeyboard(System.String&)", int32_t, radical_vita_poll_keyboard,
+              (Il2CppString** result)) {
+    std::string text;
+    const int rc = input::vita_keyboard::poll(text);
+    if (result) *result = (rc == 1) ? il2cpp::il2cpp_string_new(text.c_str()) : nullptr;
+    return rc;
+}
+
+// static extern int Radical.Vita.RawDpadY()
+RADICAL_ICALL("Radical.Vita::RawDpadY()", int32_t, radical_vita_raw_dpad_y_icall, ()) {
+    return radical_vita_raw_dpad_y ? radical_vita_raw_dpad_y() : 0;
+}
+
+// static extern int Radical.Vita.RawButtons()
+RADICAL_ICALL("Radical.Vita::RawButtons()", int32_t, radical_vita_raw_buttons_icall, ()) {
+    return radical_vita_raw_buttons ? int32_t(radical_vita_raw_buttons()) : 0;
+}
 
 }  // namespace

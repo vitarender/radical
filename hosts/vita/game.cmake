@@ -403,29 +403,39 @@ add_custom_command(
 set(_VPK_PACK_ARGS -a "${_TLSF_LICENSE_SRC}=tlsf-license.txt" -a "${_G}/radical-game.txt=radical-game.txt")
 set(_VPK_RESOURCES "${_TLSF_LICENSE_SRC}" "${_G}/radical-game.txt")
 
-# Pack a minimal valid default LiveArea into every game VPK so PS Vita's ScePromoterUtil
-# registers the title with LiveArea enabled on first install (tbl_appinfo[1363286379] without
-# bit 0x1000). Without it, ScePromoterUtil marks the title as having no LiveArea and ignores
-# pic0.png and sce_sys/livearea/ on all subsequent in-place upgrades until the bubble is deleted.
-# Ports passing --vita-livearea replace all sce_sys/icon0.png, pic0.png, and livearea/* entries
-# via tools/web-builder/livearea.py:pack_vpk_livearea().
-set(_DEFAULT_LIVEAREA_DIR "${CMAKE_CURRENT_LIST_DIR}/default_livearea")
-foreach(_la_pair IN ITEMS
-    "icon0.png=sce_sys/icon0.png"
-    "pic0.png=sce_sys/pic0.png"
-    "bg0.png=sce_sys/livearea/contents/bg0.png"
-    "startup.png=sce_sys/livearea/contents/startup.png"
-    "template.xml=sce_sys/livearea/contents/template.xml")
-  string(REPLACE "=" ";" _la_parts "${_la_pair}")
-  list(GET _la_parts 0 _la_src_name)
-  list(GET _la_parts 1 _la_dst_name)
-  set(_la_src "${_DEFAULT_LIVEAREA_DIR}/${_la_src_name}")
-  if(NOT EXISTS "${_la_src}")
-    message(FATAL_ERROR "hosts/vita/default_livearea is missing required file ${_la_src_name}")
-  endif()
-  list(APPEND _VPK_PACK_ARGS -a "${_la_src}=${_la_dst_name}")
-  list(APPEND _VPK_RESOURCES "${_la_src}")
-endforeach()
+# Pack LiveArea assets into the VPK. Uses RADICAL_VITA_LIVEAREA_DIR (a standard sce_sys/ tree
+# containing icon0.png, optional pic0.png, and livearea/contents/*) when provided, otherwise falls
+# back to hosts/vita/default_livearea so ScePromoterUtil registers LiveArea enabled on first install.
+set(RADICAL_VITA_LIVEAREA_DIR "" CACHE PATH "Optional custom sce_sys directory for VPK LiveArea assets")
+if(RADICAL_VITA_LIVEAREA_DIR AND EXISTS "${RADICAL_VITA_LIVEAREA_DIR}/icon0.png")
+  file(GLOB_RECURSE _CUSTOM_LA_FILES CONFIGURE_DEPENDS RELATIVE "${RADICAL_VITA_LIVEAREA_DIR}" "${RADICAL_VITA_LIVEAREA_DIR}/*")
+  foreach(_la_rel IN LISTS _CUSTOM_LA_FILES)
+    if(_la_rel STREQUAL "param.sfo")
+      continue()
+    endif()
+    list(APPEND _VPK_PACK_ARGS -a "${RADICAL_VITA_LIVEAREA_DIR}/${_la_rel}=sce_sys/${_la_rel}")
+    list(APPEND _VPK_RESOURCES "${RADICAL_VITA_LIVEAREA_DIR}/${_la_rel}")
+  endforeach()
+  message(STATUS "Radical Vita LiveArea: custom assets from ${RADICAL_VITA_LIVEAREA_DIR}")
+else()
+  set(_DEFAULT_LIVEAREA_DIR "${CMAKE_CURRENT_LIST_DIR}/default_livearea")
+  foreach(_la_pair IN ITEMS
+      "icon0.png=sce_sys/icon0.png"
+      "pic0.png=sce_sys/pic0.png"
+      "bg0.png=sce_sys/livearea/contents/bg0.png"
+      "startup.png=sce_sys/livearea/contents/startup.png"
+      "template.xml=sce_sys/livearea/contents/template.xml")
+    string(REPLACE "=" ";" _la_parts "${_la_pair}")
+    list(GET _la_parts 0 _la_src_name)
+    list(GET _la_parts 1 _la_dst_name)
+    set(_la_src "${_DEFAULT_LIVEAREA_DIR}/${_la_src_name}")
+    if(NOT EXISTS "${_la_src}")
+      message(FATAL_ERROR "hosts/vita/default_livearea is missing required file ${_la_src_name}")
+    endif()
+    list(APPEND _VPK_PACK_ARGS -a "${_la_src}=${_la_dst_name}")
+    list(APPEND _VPK_RESOURCES "${_la_src}")
+  endforeach()
+endif()
 
 # Every file: the package stage wrote only the manifest and what it names, and vita.py sends nothing else.
 # Register the glob unconditionally (no if(EXISTS)) so creating cg/ after initial configure still triggers

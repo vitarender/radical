@@ -35,6 +35,7 @@ inline PlayableDirector* live_director(int32_t id) {
 
 void flush_graveyard_and_prune_ticks();
 void awake_and_enable(MonoBehaviour* mb);
+void dispatch_on_level_was_loaded(int32_t build_index);
 void collect_hierarchy(GameObject* root, std::vector<GameObject*>& out);
 bool returns_enumerator(const MethodInfo* method);
 void start_message_coroutine(int32_t mb_id, Il2CppObject* enumerator, const char* message);

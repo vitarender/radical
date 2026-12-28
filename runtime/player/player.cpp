@@ -108,6 +108,7 @@ struct Messages {
     const MethodInfo* on_application_focus = nullptr;
     const MethodInfo* on_application_pause = nullptr;
     const MethodInfo* on_application_quit = nullptr;
+    const MethodInfo* on_level_was_loaded = nullptr;
     const MethodInfo* on_will_render_object = nullptr;
     const MethodInfo* on_became_visible = nullptr;
     const MethodInfo* on_became_invisible = nullptr;
@@ -224,6 +225,8 @@ const Messages& messages_of(Il2CppClass* klass) {
     m.on_application_focus = find_message(klass, "OnApplicationFocus", 1);
     m.on_application_pause = find_message(klass, "OnApplicationPause", 1);
     m.on_application_quit = find_message(klass, "OnApplicationQuit", 0);
+    m.on_level_was_loaded = find_message(klass, "OnLevelWasLoaded", 1);
+    if (!m.on_level_was_loaded) m.on_level_was_loaded = find_message(klass, "OnLevelWasLoaded", 0);
     m.on_will_render_object = find_message(klass, "OnWillRenderObject", 0);
     m.on_became_visible = find_message(klass, "OnBecameVisible", 0);
     m.on_became_invisible = find_message(klass, "OnBecameInvisible", 0);
@@ -284,6 +287,7 @@ const Messages& messages_of(Il2CppClass* klass) {
         {"OnPostRender", m.on_post_render},
         {"OnRenderImage", m.on_render_image}, {"OnApplicationFocus", m.on_application_focus},
         {"OnApplicationPause", m.on_application_pause}, {"OnApplicationQuit", m.on_application_quit},
+        {"OnLevelWasLoaded", m.on_level_was_loaded},
         {"OnWillRenderObject", m.on_will_render_object},
         {"OnBecameVisible", m.on_became_visible}, {"OnBecameInvisible", m.on_became_invisible}};
     for (auto& p : all)
@@ -1491,6 +1495,44 @@ void send_application_message(const MethodInfo* Messages::*which, const char* me
         send_fast(mb, m, slot, phase, phase_gen, quitting ? nullptr : args);
     }
 }
+
+}  // namespace
+
+void dispatch_on_level_was_loaded(int32_t build_index) {
+    DispatchList list = scripts_with(&Messages::on_level_was_loaded, "OnLevelWasLoaded");
+    if (list->empty()) return;
+    icalls::PhaseScope guard;
+    std::string phase;
+    bool phase_set = false;
+    uint64_t phase_gen = 0;
+    for (const DispatchEntry& e : *list) {
+        MonoBehaviour* mb = e.mb;
+        if (!listed_alive(mb) || !active_script(mb) || !mb->enabled) continue;
+        const MethodInfo* m = e.method;
+        report::MessageSlot* slot = e.slot;
+        if (!m) {
+            Il2CppClass* klass = mb->managed_class.load(std::memory_order_acquire);
+            if (!klass) continue;
+            m = messages_of(klass).on_level_was_loaded;
+            if (!m) continue;
+            slot = report::message_slot(managed::class_full_name(klass) + ".OnLevelWasLoaded");
+        }
+        if (!phase_set) {
+            phase = "LoadScene OnLevelWasLoaded";
+            phase_gen = icalls::set_phase(phase);
+            phase_set = true;
+        }
+        void* args[1] = {&build_index};
+        const bool takes_arg = il2cpp::il2cpp_method_get_param_count(m) == 1;
+        if (returns_enumerator(m)) {
+            send(mb, m, "OnLevelWasLoaded", takes_arg ? args : nullptr, true);
+        } else {
+            send_fast(mb, m, slot, phase, phase_gen, takes_arg ? args : nullptr);
+        }
+    }
+}
+
+namespace {
 
 // Focus changes, in Unity's order: losing focus sends OnApplicationFocus(false) and then, when
 // the player doesn't run in the background, OnApplicationPause(true); getting it back sends

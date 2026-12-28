@@ -743,6 +743,7 @@ int32_t run_scene_load(int32_t idx, const std::string& name_or_path, int32_t loa
     defer_active.release();
     notify_active_scene_changed();
     fire_scene_loaded_event(rec.handle, load_mode);
+    dispatch_on_level_was_loaded(rec.build_index);
     render::warmup_scene_shaders();
     render::prewarm_scene_tilemaps();
     render::prewarm_scene_textures(rec.handle, &loaded.game_objects, &loaded.standalone_objects);

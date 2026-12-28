@@ -1545,6 +1545,8 @@ void Animation::evaluate(float dt, bool sample_only, bool use_global_clock, doub
                 queue_events(this, s, clip, from, t, wrap, s->fresh, events);
                 s->fresh = false;
             }
+            // Capture weight before s->stop() clears it so Once clips crossing the end still sample their final frame.
+            const float sample_weight = s->weight;
             if (wrap == kLoop) {
                 t -= std::floor(t);
             } else if (wrap == kPingPong) {
@@ -1561,8 +1563,8 @@ void Animation::evaluate(float dt, bool sample_only, bool use_global_clock, doub
                 }
                 t = std::clamp(t, 0.0f, 1.0f);
             }
-            if (s->weight > 0.0f) {
-                samples.push_back({s, clip, t * length, s->weight, s->layer, s->blend_mode == 1});
+            if (sample_weight > 0.0f) {
+                samples.push_back({s, clip, t * length, sample_weight, s->layer, s->blend_mode == 1});
             }
         }
 

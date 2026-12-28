@@ -199,6 +199,14 @@ bool compile_for_tests(Stage stage, const std::string& source, const std::vector
                        int fastprecision, CompileResult& out);
 // Enables sceCommonDialogUpdate() during present() for host-owned OS dialogs (e.g., SceMsgDialog on boot errors).
 void set_common_dialog_active(bool active);
+// Optional overlay render hook invoked inside present() on the backbuffer before end_scene().
+void set_overlay_callback(void (*fn)(Device*));
+// Optional vsync override (-1 = game default, 0 = off, 1 = 60 FPS, 2 = 30 FPS).
+void set_vsync_override(int vsync);
+// Exposes the device's SceGxmShaderPatcher, frontbuffer RGBA8888, and backbuffer scene helper for external GXM overlays.
+void* shader_patcher();
+bool begin_backbuffer_scene();
+const void* front_buffer_rgba(uint32_t* out_w, uint32_t* out_h, uint32_t* out_stride_px);
 
 // The writable cache file compile() reads and writes for these inputs (for tests).
 std::string cache_path(Stage stage, const std::string& source, const std::vector<std::string>& defines);

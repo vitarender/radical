@@ -27,6 +27,9 @@
 #include "input/input.h"
 #include "input/vita_keyboard.h"
 
+extern "C" bool radical_vita_overlay_blocking_input() __attribute__((weak));
+extern "C" bool radical_vita_overlay_blocking_touch() __attribute__((weak));
+
 namespace radical::input {
 
 namespace {
@@ -173,8 +176,9 @@ void platform_script_ended() {
 
 void platform_poll(int) {
     if (!g_ready) return;
-    if (vita_keyboard::is_open()) {
-        // Keep game controls neutral while the PS Vita system keyboard is open.
+    if (vita_keyboard::is_open() ||
+        (radical_vita_overlay_blocking_input && radical_vita_overlay_blocking_input())) {
+        // Keep game controls neutral while the PS Vita system keyboard or overlay menu is open.
         for (int b = 0; b < 12; b++) joystick_button(g_slot, b, false);
         for (int a = 0; a < 8; a++) joystick_axis(g_slot, a, (g_pad == Pad::Ds4 && (a == 3 || a == 4)) ? -1.0f : 0.0f);
         g_rear_l2 = false;
@@ -240,22 +244,26 @@ void platform_poll(int) {
             joystick_axis(g_slot, 6, dy);
         }
     }
-    SceTouchData touch{};
-    if (sceTouchPeek(SCE_TOUCH_PORT_FRONT, &touch, 1) >= 0) {
-        float w = float(g_panel.maxAaX - g_panel.minAaX), h = float(g_panel.maxAaY - g_panel.minAaY);
-        if (w <= 0 || h <= 0) {
-            w = 1920;
-            h = 1088;
+    if (radical_vita_overlay_blocking_touch && radical_vita_overlay_blocking_touch()) {
+        update_touch_contacts(g_contacts, nullptr, 0, touch_contact);
+    } else {
+        SceTouchData touch{};
+        if (sceTouchPeek(SCE_TOUCH_PORT_FRONT, &touch, 1) >= 0) {
+            float w = float(g_panel.maxAaX - g_panel.minAaX), h = float(g_panel.maxAaY - g_panel.minAaY);
+            if (w <= 0 || h <= 0) {
+                w = 1920;
+                h = 1088;
+            }
+            Contact now[SCE_TOUCH_MAX_REPORT];
+            const unsigned n = std::min<unsigned>(touch.reportNum, SCE_TOUCH_MAX_REPORT);
+            for (unsigned i = 0; i < n; i++) {
+                const SceTouchReport& r = touch.report[i];
+                const float x = (float(r.x) - float(g_panel.minAaX)) / w * 960.0f;
+                const float y = 544.0f - (float(r.y) - float(g_panel.minAaY)) / h * 544.0f;
+                now[i] = {int(r.id), x, y};
+            }
+            update_touch_contacts(g_contacts, now, n, touch_contact);
         }
-        Contact now[SCE_TOUCH_MAX_REPORT];
-        const unsigned n = std::min<unsigned>(touch.reportNum, SCE_TOUCH_MAX_REPORT);
-        for (unsigned i = 0; i < n; i++) {
-            const SceTouchReport& r = touch.report[i];
-            const float x = (float(r.x) - float(g_panel.minAaX)) / w * 960.0f;
-            const float y = 544.0f - (float(r.y) - float(g_panel.minAaY)) / h * 544.0f;
-            now[i] = {int(r.id), x, y};
-        }
-        update_touch_contacts(g_contacts, now, n, touch_contact);
     }
     if (g_back_ready) {
         SceTouchData back{};

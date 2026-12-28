@@ -25,6 +25,9 @@ using namespace radical;
 
 extern "C" int radical_vita_raw_dpad_y() __attribute__((weak));
 extern "C" uint32_t radical_vita_raw_buttons() __attribute__((weak));
+extern "C" int radical_vita_poll_cheat_action() __attribute__((weak));
+extern "C" bool radical_vita_get_cheat_flag(int id) __attribute__((weak));
+extern "C" void radical_vita_set_cheat_flag(int id, bool value) __attribute__((weak));
 
 namespace {
 
@@ -209,6 +212,22 @@ RADICAL_ICALL("Radical.Vita::RawDpadY()", int32_t, radical_vita_raw_dpad_y_icall
 // static extern int Radical.Vita.RawButtons()
 RADICAL_ICALL("Radical.Vita::RawButtons()", int32_t, radical_vita_raw_buttons_icall, ()) {
     return radical_vita_raw_buttons ? int32_t(radical_vita_raw_buttons()) : 0;
+}
+
+// static extern int Radical.Vita.PollCheatAction()
+RADICAL_ICALL("Radical.Vita::PollCheatAction()", int32_t, radical_vita_poll_cheat_action_icall, ()) {
+    return radical_vita_poll_cheat_action ? radical_vita_poll_cheat_action() : 0;
+}
+
+// static extern bool Radical.Vita.GetCheatFlag(int id)
+RADICAL_ICALL("Radical.Vita::GetCheatFlag(System.Int32)", bool, radical_vita_get_cheat_flag_icall, (int32_t id)) {
+    return radical_vita_get_cheat_flag ? radical_vita_get_cheat_flag(id) : false;
+}
+
+// static extern void Radical.Vita.SetCheatFlag(int id, bool value)
+RADICAL_ICALL("Radical.Vita::SetCheatFlag(System.Int32,System.Boolean)", void, radical_vita_set_cheat_flag_icall,
+              (int32_t id, bool value)) {
+    if (radical_vita_set_cheat_flag) radical_vita_set_cheat_flag(id, value);
 }
 
 }  // namespace

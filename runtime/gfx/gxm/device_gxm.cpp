@@ -110,6 +110,8 @@ struct Allocation {
 // TEST-ONLY (gxm::cap_cdram_blocks_for_tests): the kernel memory the CDRAM heap's blocks may hold, 0 for no cap.
 size_t g_cdram_block_cap = 0;
 bool g_common_dialog_active = false;
+void (*g_overlay_callback)(Device*) = nullptr;
+int g_vsync_override = -1;
 
 class VitaBlockBackend final : public gxm::BlockBackend {
 public:
@@ -869,6 +871,23 @@ public:
     }
     bool finish_for_tests() { return finish(); }
     void* context_for_tests() { return ctx_; }
+    void* shader_patcher() { return patcher_; }
+    const void* front_buffer_rgba(uint32_t* out_w, uint32_t* out_h, uint32_t* out_stride_px) const {
+        if (out_w) *out_w = uint32_t(kDisplayWidth);
+        if (out_h) *out_h = uint32_t(kDisplayHeight);
+        if (out_stride_px) *out_stride_px = uint32_t(kDisplayStride);
+        return display_data_[front_];
+    }
+    bool begin_backbuffer_scene() {
+        if (lost_) return false;
+        bind(nullptr, nullptr);
+        viewport_ = {0, 0, kDisplayWidth, kDisplayHeight};
+        if (!in_scene_) begin_scene();
+        if (!in_scene_) return false;
+        back_clear_.mark_cleared();
+        back_drawn_ = true;
+        return true;
+    }
     void forget_state_for_tests() { reset_scene_state_cache(); }
     const void* bound_vertex_program_for_tests() const { return state_cache_.vp; }
     const void* bound_fragment_program_for_tests() const { return state_cache_.fp; }
@@ -4958,6 +4977,13 @@ void GxmDevice::present(int vsync) {
         static const float kZero[4] = {0, 0, 0, 0};
         if (scene_quad(clear_fp_color_, false, false, kZero)) back_clear_.mark_cleared();
     }
+    if (g_overlay_callback && !g_common_dialog_active && !back_clear_.pending()) {
+        if (!in_scene_) {
+            bind(nullptr, nullptr);
+            begin_scene();
+        }
+        g_overlay_callback(this);
+    }
     if (in_scene_ && !end_scene()) {
         bind(c, d);
         viewport_ = vp;
@@ -4984,7 +5010,8 @@ void GxmDevice::present(int vsync) {
             if (trophy_dialog) trophy::poll_setup();
         }
         sceGxmPadHeartbeat(&display_surface_[back_], display_sync_[back_]);
-        DisplayData dd{display_data_[back_], vsync};
+        const int eff_vsync = (g_vsync_override >= 0) ? g_vsync_override : vsync;
+        DisplayData dd{display_data_[back_], eff_vsync};
         // The queue holds two flips; with vsync the third waits here for a vblank.
         const double t0 = platform::now();
         int r = sceGxmDisplayQueueAddEntry(display_sync_[front_], display_sync_[back_], &dd);
@@ -5648,6 +5675,13 @@ double take_gpu_wait_seconds() {
 }
 
 void set_common_dialog_active(bool active) { g_common_dialog_active = active; }
+void set_overlay_callback(void (*fn)(Device*)) { g_overlay_callback = fn; }
+void set_vsync_override(int vsync) { g_vsync_override = vsync; }
+void* shader_patcher() { return g_device ? g_device->shader_patcher() : nullptr; }
+bool begin_backbuffer_scene() { return g_device ? g_device->begin_backbuffer_scene() : false; }
+const void* front_buffer_rgba(uint32_t* out_w, uint32_t* out_h, uint32_t* out_stride_px) {
+    return g_device ? g_device->front_buffer_rgba(out_w, out_h, out_stride_px) : nullptr;
+}
 
 void pack_rgba4444(const uint8_t* rgba, size_t pixels, uint16_t* out) {
     for (size_t i = 0; i < pixels; i++, rgba += 4) {

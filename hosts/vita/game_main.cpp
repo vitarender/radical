@@ -132,6 +132,7 @@
 #include "render/texture_pack.h"
 #include "render/texture_subst.h"
 #include "shader_screen.h"
+#include "vren_overlay_gxm.h"
 #include "scripting/gc.h"
 #include "scripting/gc_rules.h"
 #include "scripting/icalls.h"
@@ -1651,6 +1652,20 @@ int run_game() {
     serialize::BlockCache::set_free_heap_probe(vita_soft_heap_headroom);
     serialize::BlockCache::set_soft_alloc(vita_soft_alloc);
     gfx::gxm::set_cache_dir(g_out + "/shader-cache");
+    vren_overlay::init(g_out + "/vren_overlay.ini", g_config.title.empty() ? g_config.title_id : g_config.title);
+    {
+        const char* force_sp = std::getenv("RADICAL_VREN_SPLASH");
+        const bool want_splash = !bench && (is_interactive_launch() || (force_sp && *force_sp == '1'));
+        if (want_splash) {
+            if (gfx::Device* dev = gfx::gxm::boot_device([](gfx::Device* display) {
+                    show_boot_error_dialog("Cannot start the shader compiler. Check that libshacccg.suprx is installed "
+                                           "in ur0:data/ or ur0:data/external/ and restart the game.", display);
+                })) {
+                vren_overlay::run_splash(dev);
+            }
+        }
+    }
+    gfx::gxm::set_overlay_callback(vren_overlay::draw);
     {
         std::string pre_dir = g_config.shader_cache;
         if (const char* e = std::getenv("RADICAL_SHADER_CACHE")) pre_dir = e;
@@ -1885,6 +1900,8 @@ int run_game() {
         rc = player::run(options);
         g_stall_frame.store(-1, std::memory_order_release);  // no more frames: shutting down is not a stall
     }
+    gfx::gxm::set_overlay_callback(nullptr);
+    vren_overlay::shutdown();
     log_memory("end");
     gfx::gxm::MemoryStats g = gfx::gxm::memory_stats();
     RLOG("gxm", "peak CDRAM %.1f MiB, peak LPDDR %.1f MiB (peak LPDDR tex spill %.1f MiB); %zu vertex and %zu fragment program variants, %zu scenes, "

@@ -389,6 +389,8 @@ RADICAL_ICALL("UnityEngine.Camera::get_scaledPixelHeight_Injected(System.IntPtr)
     Camera* c = object_cast<Camera>(self);
     return c ? int32_t(std::lround(render::camera_pixel_rect(c).height)) : 0;
 }
+RADICAL_DIRECT_GET("UnityEngine.Camera::get_scaledPixelWidth()", int32_t, camera_get_scaled_pw_direct, camera_get_scaled_pw)
+RADICAL_DIRECT_GET("UnityEngine.Camera::get_scaledPixelHeight()", int32_t, camera_get_scaled_ph_direct, camera_get_scaled_ph)
 
 RADICAL_ICALL("UnityEngine.Camera::get_activeTexture_Injected(System.IntPtr)", intptr_t, camera_get_active_tex, (intptr_t self)) {
     Camera* c = object_cast<Camera>(self);

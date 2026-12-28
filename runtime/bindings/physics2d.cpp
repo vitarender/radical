@@ -737,6 +737,13 @@ RADICAL_ICALL("UnityEngine.PhysicsScene2D::RaycastArray_Internal_Injected(UnityE
     raycast(*origin, *dir, distance, legacy_filter(f), hits);
     return fill_hit_span(out, hits);
 }
+RADICAL_ICALL("UnityEngine.PhysicsScene2D::RaycastArray_Internal_Injected(UnityEngine.PhysicsScene2D&,UnityEngine.Vector2&,UnityEngine.Vector2&,System.Single,UnityEngine.ContactFilter2D&,UnityEngine.RaycastHit2D[])",
+              int32_t, physics_scene2d_raycast_array_direct,
+              (int32_t * scene, Vector2* origin, Vector2* dir, float distance, ContactFilter* f, Il2CppArray* out)) {
+    if (!out) return 0;
+    ManagedSpanWrapper span{il2cpp::il2cpp_array_data_ptr(out), int32_t(il2cpp::il2cpp_array_length(out))};
+    return physics_scene2d_raycast_array(scene, origin, dir, distance, f, &span);
+}
 RADICAL_ICALL("UnityEngine.PhysicsScene2D::RaycastList_Internal_Injected(UnityEngine.PhysicsScene2D&,UnityEngine.Vector2&,UnityEngine.Vector2&,System.Single,UnityEngine.ContactFilter2D&,UnityEngine.Bindings.BlittableListWrapper&)",
               int32_t, physics_scene2d_raycast_list,
               (int32_t * scene, Vector2* origin, Vector2* dir, float distance, ContactFilter* f, BlittableListWrapper* out)) {
@@ -1096,6 +1103,10 @@ RADICAL_ICALL("UnityEngine.PhysicsScene2D::OverlapColliderFilteredArray_Internal
     SmallBuf<Collider2D*, 32> cols;
     collider_overlap_into(c, legacy_filter(f), cols);
     return fill_collider_array(out, cols);
+}
+RADICAL_ICALL("UnityEngine.PhysicsScene2D::OverlapColliderArray_Internal_Injected(UnityEngine.Collider2D,UnityEngine.ContactFilter2D&,UnityEngine.Collider2D[])",
+              int32_t, physics_scene2d_overlap_collider_array_legacy, (Il2CppObject* c, ContactFilter* f, Il2CppArray* out)) {
+    return physics_scene2d_overlap_collider_array(managed::cached_ptr(c), f, out);
 }
 RADICAL_ICALL("UnityEngine.PhysicsScene2D::OverlapColliderList_Internal_Injected(System.IntPtr,System.Collections.Generic.List_UnityEngine_Collider2D)",
               int32_t, physics_scene2d_overlap_collider_list, (intptr_t c, Il2CppObject* out)) {
@@ -1743,6 +1754,13 @@ RADICAL_ICALL("UnityEngine.Collider2D::get_attachedRigidbody_Injected(System.Int
     prepare_query();
     return managed::return_object(rigidbody_of(c));
 }
+RADICAL_ICALL("UnityEngine.Collider2D::get_attachedRigidbody()", Il2CppObject*,
+              collider2d_get_attached_rigidbody_direct, (Il2CppObject* self)) {
+    Collider2D* c = col(managed::cached_ptr(self));
+    if (!c) return nullptr;
+    prepare_query();
+    return managed::wrapper_of(rigidbody_of(c));
+}
 RADICAL_ICALL("UnityEngine.Collider2D::get_composite_Injected(System.IntPtr)", intptr_t, collider2d_get_composite,
               (intptr_t self)) {
     return 0;  // CompositeCollider2D is not modelled
@@ -1866,6 +1884,8 @@ RADICAL_ICALL("UnityEngine.Collider2D::OverlapPoint_Injected(System.IntPtr,Unity
               collider2d_overlap_point, (intptr_t self, Vector2* p)) {
     return p && collider_overlap_point(col(self), *p);
 }
+RADICAL_DIRECT_CALL1("UnityEngine.Collider2D::OverlapPoint_Injected(UnityEngine.Vector2&)", bool,
+                     collider2d_overlap_point_direct, collider2d_overlap_point, Vector2*)
 namespace {
 void self_cast_into(intptr_t self, const Vector2* d, float dist, const ContactFilter* f, bool ignore_siblings,
                     SmallBuf<Hit, 32>& out) {
@@ -2008,6 +2028,14 @@ RADICAL_ICALL("UnityEngine.CapsuleCollider2D::set_direction_Injected(System.IntP
         collider_changed(c);
     }
 }
+RADICAL_DIRECT_VOID1("UnityEngine.CapsuleCollider2D::get_size_Injected(UnityEngine.Vector2&)",
+                     capsule_collider2d_get_size_direct, capsule_collider2d_get_size, Vector2*)
+RADICAL_DIRECT_VOID1("UnityEngine.CapsuleCollider2D::set_size_Injected(UnityEngine.Vector2&)",
+                     capsule_collider2d_set_size_direct, capsule_collider2d_set_size, Vector2*)
+RADICAL_DIRECT_GET("UnityEngine.CapsuleCollider2D::get_direction()", int32_t,
+                   capsule_collider2d_get_direction_direct, capsule_collider2d_get_direction)
+RADICAL_DIRECT_SET("UnityEngine.CapsuleCollider2D::set_direction(UnityEngine.CapsuleDirection2D)",
+                   capsule_collider2d_set_direction_direct, capsule_collider2d_set_direction, int32_t)
 
 // PolygonCollider2D paths.
 RADICAL_ICALL("UnityEngine.PolygonCollider2D::get_pathCount_Injected(System.IntPtr)", int32_t,

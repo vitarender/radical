@@ -144,6 +144,8 @@ RADICAL_ICALL("UnityEngine.Canvas::get_planeDistance_Injected(System.IntPtr)", f
     auto* c = object_cast<Canvas>(self);
     return c ? c->root_canvas()->plane_distance : 100.0f;
 }
+RADICAL_DIRECT_GET("UnityEngine.Canvas::get_planeDistance()", float, canvas_get_plane_distance_direct,
+                   canvas_get_plane_distance)
 
 RADICAL_ICALL("UnityEngine.Canvas::set_planeDistance_Injected(System.IntPtr,System.Single)", void,
               canvas_set_plane_distance, (intptr_t self, float v)) {
@@ -503,6 +505,10 @@ RADICAL_ICALL("UnityEngine.CanvasRenderer::set_cullTransparentMesh_Injected(Syst
               cr_set_cull_transparent, (intptr_t self, bool v)) {
     if (auto* cr = object_cast<CanvasRenderer>(self)) cr->set_cull_transparent_mesh(v);
 }
+RADICAL_DIRECT_GET("UnityEngine.CanvasRenderer::get_cullTransparentMesh()", bool,
+                   cr_get_cull_transparent_direct, cr_get_cull_transparent)
+RADICAL_DIRECT_SET("UnityEngine.CanvasRenderer::set_cullTransparentMesh(System.Boolean)",
+                   cr_set_cull_transparent_direct, cr_set_cull_transparent, bool)
 
 RADICAL_ICALL("UnityEngine.CanvasRenderer::get_hasRectClipping_Injected(System.IntPtr)", bool, cr_get_has_rect_clipping,
               (intptr_t self)) {

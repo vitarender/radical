@@ -1013,6 +1013,11 @@ RADICAL_ICALL("UnityEngine.GameObject::GetComponentInParent(System.Type,System.B
         player::get_component_in_parent(game_object_of(managed::cached_ptr(self)), class_of(type), inactive));
 }
 
+RADICAL_ICALL("UnityEngine.GameObject::GetComponentInParent(System.Type)", Il2CppObject*,
+              game_object_component_in_parent_legacy, (Il2CppObject* self, Il2CppReflectionType* type)) {
+    return game_object_component_in_parent_direct(self, type, false);
+}
+
 RADICAL_DIRECT_VOID2("UnityEngine.Component::GetComponentFastPath(System.Type,System.IntPtr)",
                      component_get_fast_direct, get_component_fast_path, Il2CppReflectionType*, intptr_t)
 RADICAL_DIRECT_VOID2("UnityEngine.Component::GetComponentsForListInternal(System.Type,System.Object)",

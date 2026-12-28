@@ -559,6 +559,13 @@ RADICAL_ICALL("UnityEngine.Mesh::SetArrayForChannelImpl(UnityEngine.Rendering.Ve
     mesh_set_array_for_channel(managed::cached_ptr(self), channel, format, dim, values, array_size, start, count, flags);
 }
 
+RADICAL_ICALL("UnityEngine.Mesh::SetArrayForChannelImpl(UnityEngine.Rendering.VertexAttribute,UnityEngine.Rendering.VertexAttributeFormat,System.Int32,System.Array,System.Int32,System.Int32,System.Int32)",
+              void, mesh_set_array_for_channel_legacy,
+              (Il2CppObject* self, int32_t channel, int32_t format, int32_t dim, Il2CppArray* values,
+               int32_t array_size, int32_t start, int32_t count)) {
+    mesh_set_array_for_channel(managed::cached_ptr(self), channel, format, dim, values, array_size, start, count, 0);
+}
+
 RADICAL_ICALL("UnityEngine.Mesh::SetIndicesImpl(System.Int32,UnityEngine.MeshTopology,UnityEngine.Rendering.IndexFormat,System.Array,System.Int32,System.Int32,System.Boolean,System.Int32)",
               void, mesh_set_indices_direct,
               (Il2CppObject* self, int32_t submesh, int32_t topology, int32_t index_format, Il2CppArray* indices,
@@ -569,6 +576,9 @@ RADICAL_ICALL("UnityEngine.Mesh::SetIndicesImpl(System.Int32,UnityEngine.MeshTop
 RADICAL_DIRECT_VOID1("UnityEngine.Mesh::ClearImpl(System.Boolean)", mesh_clear_direct, mesh_clear, bool)
 RADICAL_DIRECT_VOID1("UnityEngine.Mesh::RecalculateBoundsImpl(UnityEngine.Rendering.MeshUpdateFlags)",
                      mesh_recalculate_bounds_direct, mesh_recalculate_bounds, int32_t)
+RADICAL_ICALL("UnityEngine.Mesh::RecalculateBoundsImpl()", void, mesh_recalculate_bounds_legacy, (Il2CppObject* self)) {
+    mesh_recalculate_bounds(managed::cached_ptr(self), 0);
+}
 RADICAL_DIRECT_VOID1("UnityEngine.Mesh::UploadMeshDataImpl(System.Boolean)", mesh_upload_mesh_data_direct,
                      mesh_upload_mesh_data, bool)
 RADICAL_DIRECT_VOID0("UnityEngine.Mesh::MarkModified()", mesh_mark_modified_direct, mesh_mark_modified)

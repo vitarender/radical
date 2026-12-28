@@ -47,6 +47,10 @@ RADICAL_ICALL("UnityEngine.Screen::get_width()", int32_t, screen_get_width, ()) 
 
 RADICAL_ICALL("UnityEngine.Screen::get_height()", int32_t, screen_get_height, ()) { return state.screen_height; }
 
+RADICAL_ICALL("UnityEngine.Screen::get_safeArea_Injected(UnityEngine.Rect&)", void, screen_get_safe_area, (Rect* ret)) {
+    if (ret) *ret = {0.0f, 0.0f, float(state.screen_width), float(state.screen_height)};
+}
+
 RADICAL_ICALL("UnityEngine.Screen::get_dpi()", float, screen_get_dpi, ()) { return 96.0f; }
 
 namespace {

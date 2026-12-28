@@ -2513,6 +2513,20 @@ void radical_vita_stat_cache_commit_kind(uint64_t expected_gen, const char* path
     stat_cache_commit_kind(expected_gen, path, static_cast<CachedPathKind>(kind));
 }
 
+void CoTaskMemFree(void* pv) {
+    std::free(pv);
+}
+
+uint32_t GetSystemDirectoryW(char16_t* buffer, uint32_t size) {
+    static const char16_t kSysDir[] = u"ux0:data";
+    const uint32_t len = 8;
+    if (buffer && size > len) {
+        for (uint32_t i = 0; i <= len; ++i) buffer[i] = kSysDir[i];
+        return len;
+    }
+    return len + 1;
+}
+
 #ifdef RADICAL_WIN32_SHIM_HOST_TEST
 }  // namespace radical_vita_shim_host_test
 #else

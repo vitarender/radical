@@ -6,6 +6,7 @@
 
 #include "assets/settings.h"
 #include "bindings/direct.h"
+#include "bindings/managed_list.h"
 #include "bindings/marshal.h"
 #include "core/log.h"
 #include "player/player.h"
@@ -180,6 +181,17 @@ RADICAL_ICALL("UnityEngine.Sprite::Internal_GetPhysicsShapePointCount_Injected(S
 
 RADICAL_DIRECT_CALL1("UnityEngine.Sprite::Internal_GetPhysicsShapePointCount(System.Int32)", int32_t,
                      sprite_get_physics_shape_point_count_direct, sprite_get_physics_shape_point_count, int32_t)
+
+RADICAL_ICALL("UnityEngine.Sprite::GetPhysicsShapeImpl(UnityEngine.Sprite,System.Int32,System.Collections.Generic.List_UnityEngine_Vector2)",
+              void, sprite_get_physics_shape_impl, (Il2CppObject* sprite, int32_t shape_idx, Il2CppObject* physics_shape)) {
+    auto* s = object_cast<Sprite>(managed::cached_ptr(sprite));
+    if (!s || !physics_shape || shape_idx < 0 || size_t(shape_idx) >= s->physics_shapes.size()) {
+        if (physics_shape) bindings::fill_list<Vector2>(physics_shape, nullptr, 0, "Sprite.GetPhysicsShape");
+        return;
+    }
+    const auto& poly = s->physics_shapes[size_t(shape_idx)];
+    bindings::fill_list<Vector2>(physics_shape, poly.data(), poly.size(), "Sprite.GetPhysicsShape");
+}
 
 RADICAL_ICALL("UnityEngine.Sprite::GetSecondaryTextureCount_Injected(System.IntPtr)", int32_t,
               sprite_get_secondary_texture_count, (intptr_t self)) {
@@ -1102,6 +1114,10 @@ RADICAL_ICALL("UnityEngine.SpriteRenderer::set_maskInteraction_Injected(System.I
         note_anim_target_write(sr, AnimWriteDomain::RenderProp);
     }
 }
+RADICAL_DIRECT_GET("UnityEngine.SpriteRenderer::get_maskInteraction()", int32_t,
+                   sprite_renderer_get_mask_interaction_direct, sprite_renderer_get_mask_interaction)
+RADICAL_DIRECT_SET("UnityEngine.SpriteRenderer::set_maskInteraction(UnityEngine.SpriteMaskInteraction)",
+                   sprite_renderer_set_mask_interaction_direct, sprite_renderer_set_mask_interaction, int32_t)
 
 RADICAL_ICALL("UnityEngine.SpriteRenderer::get_spriteSortPoint_Injected(System.IntPtr)", int32_t,
               sprite_renderer_get_sort_point, (intptr_t self)) {
@@ -1388,6 +1404,16 @@ RADICAL_ICALL("UnityEngine.SpriteMask::GetSpriteBounds_Injected(System.IntPtr,Un
     if (!sm) { *ret = {{0, 0, 0}, {0, 0, 0}}; return; }
     sm->compute_local_bounds(ret->center, ret->extents);
 }
+RADICAL_ICALL("UnityEngine.SpriteMask::set_sprite(UnityEngine.Sprite)", void, sprite_mask_set_sprite_direct,
+              (Il2CppObject* self, Il2CppObject* sp)) {
+    sprite_mask_set_sprite(managed::cached_ptr(self), managed::cached_ptr(sp));
+}
+RADICAL_DIRECT_SET("UnityEngine.SpriteMask::set_frontSortingOrder(System.Int32)",
+                   sprite_mask_set_front_order_direct, sprite_mask_set_front_order, int32_t)
+RADICAL_DIRECT_SET("UnityEngine.SpriteMask::set_backSortingOrder(System.Int32)",
+                   sprite_mask_set_back_order_direct, sprite_mask_set_back_order, int32_t)
+RADICAL_DIRECT_SET("UnityEngine.SpriteMask::set_isCustomRangeActive(System.Boolean)",
+                   sprite_mask_set_custom_range_direct, sprite_mask_set_custom_range, bool)
 
 // --- SpriteShapeRenderer ------------------------------------------------------------------------------------------
 // The SpriteShapeModule's managed side sizes the renderer's buffers (SetSegmentCount, SetMeshDataCount,

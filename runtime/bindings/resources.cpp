@@ -503,6 +503,11 @@ RADICAL_ICALL("UnityEngine.ResourcesAPIInternal::Load(System.String,System.Type)
     return managed::wrapper_of(load_resource(managed::to_utf8(path), class_of(type)));
 }
 
+RADICAL_ICALL("UnityEngine.Resources::Load(System.String,System.Type)", Il2CppObject*, resources_load_legacy,
+              (Il2CppString* path, Il2CppReflectionType* type)) {
+    return resources_load_direct(path, type);
+}
+
 RADICAL_ICALL("UnityEngine.ResourcesAPIInternal::Load_Injected(UnityEngine.Bindings.ManagedSpanWrapper&,System.Type)",
               intptr_t, resources_load, (ManagedSpanWrapper* path, Il2CppReflectionType* type)) {
     if (!profile::enabled()) return managed::return_object(load_resource(managed::to_utf8(path), class_of(type)));
@@ -530,6 +535,11 @@ RADICAL_ICALL("UnityEngine.ResourcesAPIInternal::LoadAsyncInternal_Injected(Unit
 RADICAL_ICALL("UnityEngine.ResourcesAPIInternal::LoadAsyncInternal(System.String,System.Type)", Il2CppObject*,
               resources_load_async_direct, (Il2CppString* path, Il2CppReflectionType* type)) {
     return make_operation("ResourceRequest", [&] { return load_resource_async(managed::to_utf8(path), type); });
+}
+
+RADICAL_ICALL("UnityEngine.Resources::LoadAsyncInternal(System.String,System.Type)", Il2CppObject*,
+              resources_load_async_legacy, (Il2CppString* path, Il2CppReflectionType* type)) {
+    return resources_load_async_direct(path, type);
 }
 
 static Il2CppArray* load_all_resources(const std::string& path, Il2CppReflectionType* type) {
@@ -566,10 +576,20 @@ RADICAL_ICALL("UnityEngine.ResourcesAPIInternal::LoadAll(System.String,System.Ty
     return load_all_resources(managed::to_utf8(path), type);
 }
 
+RADICAL_ICALL("UnityEngine.Resources::LoadAll(System.String,System.Type)", Il2CppArray*,
+              resources_load_all_legacy, (Il2CppString* path, Il2CppReflectionType* type)) {
+    return resources_load_all_direct(path, type);
+}
+
 RADICAL_ICALL("UnityEngine.ResourcesAPIInternal::FindObjectsOfTypeAll(System.Type)", Il2CppArray*,
               resources_find_objects_of_type_all, (Il2CppReflectionType* type)) {
     Il2CppClass* k = class_of(type);
     return object_array(find_objects_of_type(k), k);
+}
+
+RADICAL_ICALL("UnityEngine.Resources::FindObjectsOfTypeAll(System.Type)", Il2CppArray*,
+              resources_find_objects_of_type_all_legacy, (Il2CppReflectionType* type)) {
+    return resources_find_objects_of_type_all(type);
 }
 
 RADICAL_ICALL("UnityEngine.ResourcesAPIInternal::UnloadAsset_Injected(System.IntPtr)", void, resources_unload_asset,
@@ -591,6 +611,8 @@ RADICAL_ICALL("UnityEngine.ResourcesAPIInternal::UnloadAsset_Injected(System.Int
 
 RADICAL_DIRECT_VOID0("UnityEngine.ResourcesAPIInternal::UnloadAsset(UnityEngine.Object)",
                      resources_unload_asset_direct, resources_unload_asset)
+RADICAL_DIRECT_VOID0("UnityEngine.Resources::UnloadAsset(UnityEngine.Object)",
+                     resources_unload_asset_legacy, resources_unload_asset)
 
 RADICAL_ICALL("UnityEngine.Resources::UnloadUnusedAssets_Injected()", intptr_t, resources_unload_unused, ()) {
     player::unload_unused_assets("Resources.UnloadUnusedAssets");
@@ -779,6 +801,11 @@ RADICAL_ICALL("UnityEngine.GameObject::Find_Injected(UnityEngine.Bindings.Manage
 RADICAL_ICALL("UnityEngine.Object::FindObjectsOfType(System.Type,System.Boolean)", Il2CppArray*,
               object_find_objects_of_type, (Il2CppReflectionType* type, bool include_inactive)) {
     return object_find_objects_by_type(type, include_inactive ? 1 : 0, 1);
+}
+
+RADICAL_ICALL("UnityEngine.Object::FindObjectsOfType(System.Type)", Il2CppArray*,
+              object_find_objects_of_type_legacy, (Il2CppReflectionType* type)) {
+    return object_find_objects_by_type(type, 0, 1);
 }
 
 RADICAL_ICALL("UnityEngine.Object::ForceLoadFromInstanceID_Injected(System.Int32)", intptr_t, object_force_load,

@@ -315,7 +315,9 @@ bool compiler_available(std::string* why) {
             // Out of descriptors (0x80010018, EMFILE): the loader's pool gives idle ones back.
             for (int i = 0; i < 8 && m == SceUID(0x80010018) && serialize::shed_descriptor(); i++)
                 m = sceKernelLoadStartModule(path, 0, nullptr, 0, nullptr, &status);
-            if (m < 0) {
+            // 0x8002D013 (SCE_KERNEL_ERROR_MODULEMGR_OLD_LIB): module is already loaded in the process
+            // (e.g., by VitaRenderGxmOverlay at startup).
+            if (m < 0 && m != SceUID(0x8002D013)) {
                 g_why = std::string("loading ") + path + " failed";
                 char code[16];
                 std::snprintf(code, sizeof code, " (0x%08x)", unsigned(m));

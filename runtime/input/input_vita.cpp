@@ -54,6 +54,7 @@ int g_slot = 1;
 Pad g_pad = Pad::Vita;
 bool g_rear_l2 = false, g_rear_r2 = false;
 bool g_rear_triggers = true;
+bool g_rear_triggers_overridden = false;
 bool g_rear_armed = false;
 int g_raw_dpad_y = 0;
 uint32_t g_raw_buttons = 0;
@@ -75,8 +76,10 @@ void choose_pad() {
         const int n = std::atoi(sl);
         if (n >= 1 && n <= 8) g_slot = n;
     }
-    const char* rt = std::getenv("RADICAL_VITA_REAR_TRIGGERS");
-    g_rear_triggers = !(rt && *rt == '0');
+    if (!g_rear_triggers_overridden) {
+        const char* rt = std::getenv("RADICAL_VITA_REAR_TRIGGERS");
+        g_rear_triggers = !(rt && *rt == '0');
+    }
 }
 
 void update_touch_contacts(ContactList& prev, const Contact* now, unsigned now_count,
@@ -305,4 +308,17 @@ extern "C" int radical_vita_raw_dpad_y() {
 
 extern "C" uint32_t radical_vita_raw_buttons() {
     return radical::input::g_raw_buttons;
+}
+
+extern "C" void radical_vita_set_rear_triggers(bool enabled) {
+    radical::input::g_rear_triggers_overridden = true;
+    radical::input::g_rear_triggers = enabled;
+    if (!enabled) {
+        radical::input::g_rear_l2 = false;
+        radical::input::g_rear_r2 = false;
+    }
+}
+
+extern "C" bool radical_vita_get_rear_triggers() {
+    return radical::input::g_rear_triggers;
 }

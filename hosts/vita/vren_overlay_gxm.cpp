@@ -3,11 +3,15 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <string>
 
 #include "core/log.h"
 #include "gfx/device.h"
 #include "gfx/gxm/gxm.h"
+
+extern "C" void radical_vita_set_rear_triggers(bool enabled) __attribute__((weak));
 
 #ifdef RADICAL_HAS_VREN_GXM_OVERLAY
 #include <vren_gxm_overlay.h>
@@ -27,6 +31,33 @@ uint32_t g_ram_total_mb = 365u;
 
 int g_pending_cheat_action = 0;
 bool g_cheat_place_anywhere = false;
+bool g_opt_rear_triggers = false;
+std::string g_game_opts_ini;
+
+void load_game_options() {
+    g_opt_rear_triggers = false;
+    if (g_game_opts_ini.empty()) return;
+    if (std::FILE* f = std::fopen(g_game_opts_ini.c_str(), "r")) {
+        char line[128];
+        while (std::fgets(line, sizeof(line), f)) {
+            char k[64];
+            int v = 0;
+            if (std::sscanf(line, "%63[^=]=%d", k, &v) == 2) {
+                if (std::strcmp(k, "rear_triggers") == 0) g_opt_rear_triggers = (v != 0);
+            }
+        }
+        std::fclose(f);
+    }
+    if (radical_vita_set_rear_triggers) radical_vita_set_rear_triggers(g_opt_rear_triggers);
+}
+
+void save_game_options() {
+    if (g_game_opts_ini.empty()) return;
+    if (std::FILE* f = std::fopen(g_game_opts_ini.c_str(), "w")) {
+        std::fprintf(f, "rear_triggers=%d\n", g_opt_rear_triggers ? 1 : 0);
+        std::fclose(f);
+    }
+}
 
 #ifdef RADICAL_HAS_VREN_GXM_OVERLAY
 
@@ -93,8 +124,17 @@ void cb_cheat_stickers(void*) {
     vrenGxmOverlaySetToast("Unlocked all stickers!");
 }
 
+void cb_opt_rear_triggers_changed(void*) {
+    if (radical_vita_set_rear_triggers) radical_vita_set_rear_triggers(g_opt_rear_triggers);
+    save_game_options();
+    vrenGxmOverlaySetToast(g_opt_rear_triggers ? "Rear Touch L2/R2: ON" : "Rear Touch L2/R2: OFF");
+}
+
 void cb_reset_defaults(void*) {
     g_cheat_place_anywhere = false;
+    g_opt_rear_triggers = false;
+    if (radical_vita_set_rear_triggers) radical_vita_set_rear_triggers(false);
+    save_game_options();
 }
 
 bool ensure_init(gfx::Device* dev) {
@@ -122,12 +162,17 @@ bool ensure_init(gfx::Device* dev) {
 
     if (!vrenGxmOverlayInit(&cfg)) return false;
 
+    vrenGxmOverlayRegisterOptionSection("Controls");
+    vrenGxmOverlayRegisterOptionBool("Rear Touch L2 / R2", &g_opt_rear_triggers, cb_opt_rear_triggers_changed, nullptr);
+
     vrenGxmOverlayRegisterCheatSection("Level");
     vrenGxmOverlayRegisterCheatAction("Complete Level (Normal Star)", cb_cheat_normal, nullptr);
     vrenGxmOverlayRegisterCheatAction("Complete Level (Dark Star)", cb_cheat_dark, nullptr);
     vrenGxmOverlayRegisterCheatBool("Place Anywhere", &g_cheat_place_anywhere, cb_cheat_place_changed, nullptr);
     vrenGxmOverlayRegisterCheatAction("Unlock Stickers", cb_cheat_stickers, nullptr);
     vrenGxmOverlayAddResetDefaultsCallback(cb_reset_defaults, nullptr);
+
+    if (radical_vita_set_rear_triggers) radical_vita_set_rear_triggers(g_opt_rear_triggers);
 
     g_initialized = true;
     RLOG("vren", "VitaRenderGxmOverlay initialized (title=%s)", g_game_title.c_str());
@@ -141,6 +186,9 @@ bool ensure_init(gfx::Device* dev) {
 void init(const std::string& ini_path, const std::string& game_title) {
     g_ini_path = ini_path;
     if (!game_title.empty()) g_game_title = game_title;
+    const size_t slash = ini_path.find_last_of("/\\");
+    g_game_opts_ini = (slash != std::string::npos) ? (ini_path.substr(0, slash + 1) + "game_options.ini") : "game_options.ini";
+    load_game_options();
 }
 
 void run_splash(gfx::Device* dev) {

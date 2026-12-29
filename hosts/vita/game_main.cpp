@@ -1403,8 +1403,11 @@ void* stack_top_of_current_thread() {
 // _.- with no '.' or '..' part and no empty one (a trailing '/' aside). tools/recovered/vita_emu.sh checks the same.
 bool staged_folder(const std::string& p) {
     static const std::string kRoot = "ux0:radical-data/";
-    if (p.compare(0, kRoot.size(), kRoot) != 0 || p.size() == kRoot.size()) return false;
-    size_t i = kRoot.size();
+    static const std::string kDataRoot = "ux0:data/";
+    size_t i = 0;
+    if (p.compare(0, kRoot.size(), kRoot) == 0 && p.size() > kRoot.size()) i = kRoot.size();
+    else if (p.compare(0, kDataRoot.size(), kDataRoot) == 0 && p.size() > kDataRoot.size()) i = kDataRoot.size();
+    else return false;
     while (i < p.size()) {
         size_t j = p.find('/', i);
         if (j == std::string::npos) j = p.size();
@@ -1815,7 +1818,14 @@ int run_game() {
         base = save_root;
     }
     const std::string product = safe_component(settings.product_name.empty() ? g_config.title_id : settings.product_name);
-    const std::string persistent = base + "/" + product;
+    std::string persistent = base + "/" + product;
+    if (!has_test_calls && save_root.empty()) {
+        if (const char* e = std::getenv("RADICAL_SAVE_DIR"); e && std::strncmp(e, "ux0:data/", 9) == 0 && !std::strstr(e, "..")) {
+            persistent = e;
+            while (persistent.size() > 9 && persistent.back() == '/') persistent.pop_back();
+            base = persistent;
+        }
+    }
     if (!make_dirs_vita(base)) {
         RERROR("host", "could not create save root %s", base.c_str());
         return 1;
@@ -1969,9 +1979,22 @@ int main() {
     if (!read_config("app0:radical-game.txt", g_config))
         sceClibPrintf("radical_vita_game: no app0:radical-game.txt\n");
     platform::make_dir("ux0:data");
-    platform::make_dir("ux0:data/radical-game");
-    g_out = "ux0:data/radical-game/" + safe_component(g_config.title_id);
-    platform::make_dir(g_out);
+    std::string custom_out;
+    for (const std::string& e : g_config.env) {
+        if (e.rfind("RADICAL_OUT_DIR=", 0) == 0) {
+            std::string v = e.substr(16);
+            while (v.size() > 9 && v.back() == '/') v.pop_back();
+            if (v.rfind("ux0:data/", 0) == 0 && v.find("..") == std::string::npos) custom_out = v;
+        }
+    }
+    if (!custom_out.empty()) {
+        g_out = custom_out;
+        make_dirs_vita(g_out);
+    } else {
+        platform::make_dir("ux0:data/radical-game");
+        g_out = "ux0:data/radical-game/" + safe_component(g_config.title_id);
+        platform::make_dir(g_out);
+    }
     g_has_run_txt = read_config((g_out + "/run.txt").c_str(), g_config, true);
     // The engine's variables come from app0:radical-game.txt (pack defaults) followed by run.txt (user/test overrides);
     // there is no shell. Applying in order with overwrite=1 means run.txt (and later lines) always win over pack defaults.

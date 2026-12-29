@@ -53,6 +53,7 @@ VITA_ENV_FORBIDDEN_TEXTURE_PACK = frozenset(("RADICAL_TEXTURE_PACK", "RADICAL_TE
 # system's folders and the other devices' roots as missing (0x80010002; docs/vita-gc.md, "What a safe eboot can
 # open"). It can open ux0:data too, but that is where saves and run settings go, and on Vita3K each instance has its own.
 VITA_ROOT = "ux0:radical-data/"
+VITA_ROOTS = ("ux0:radical-data/", "ux0:data/")
 # A game's Cg programs for the Vita (docs/vita-shaders.md, "The manifest"): the manifest's first line, and the limits
 # runtime/render/program_source.cpp holds it to.
 CG_HEADER = "radical-cg-programs 1"
@@ -694,15 +695,15 @@ def load(path, env=None):
             raise PackError(f"vita.short_title: one line of at most {VITA_TITLE_MAX_BYTES} UTF-8 bytes, without ';' or control characters")
         if not VITA_DIR.fullmatch(where) or ".." in where.split("/"):
             raise PackError(f"vita.data: {where!r} is not a folder on the Vita's storage (ux0:radical-data/<game>/Data)")
-        if not where.startswith(VITA_ROOT):
-            raise PackError(f"vita.data: {where!r} is not inside {VITA_ROOT} (a safe eboot can't open ux0:app or the "
+        if not where.startswith(VITA_ROOTS):
+            raise PackError(f"vita.data: {where!r} is not inside {VITA_ROOTS} (a safe eboot can't open ux0:app or the "
                             "system's folders)")
         tp = _str(v, "texture_pack", "vita") if "texture_pack" in v else None
         if tp is not None and (not VITA_DIR.fullmatch(tp) or ".." in tp.split("/") or "/" not in tp):
             raise PackError(f"vita.texture_pack: {tp!r} is not a file in a folder on the Vita's storage "
-                            "(ux0:radical-data/<game>/texture-pack/manifest.bin)")
-        if tp is not None and not tp.startswith(VITA_ROOT):
-            raise PackError(f"vita.texture_pack: {tp!r} is not inside {VITA_ROOT} (a safe eboot can't open ux0:app or "
+                            "(ux0:data/<game>/texture-pack/manifest.bin)")
+        if tp is not None and not tp.startswith(VITA_ROOTS):
+            raise PackError(f"vita.texture_pack: {tp!r} is not inside {VITA_ROOTS} (a safe eboot can't open ux0:app or "
                             "the system's folders)")
         gc = v.get("gc_time_slice_ms")
         if gc is not None and (isinstance(gc, bool) or not isinstance(gc, int) or not 0 <= gc <= 100):
